@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum IncidentStatus {
+  DETECTED
+  INVESTIGATING
+  MITIGATING
+  RESOLVED
+  CLOSED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+
+model Incident {
+  id              Int                   @id @default(autoincrement())
+  title           String
+  description     String?
+
+  status          IncidentStatus        @default(DETECTED)
+  severity        IncidentSeverity
+
+  reporterId      Int
+  assigneeId      Int?
+
+  serviceId       Int?
+
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  deletedAt       DateTime?
+  acknowledgedAt  DateTime?
+  resolvedAt      DateTime?
+
+  service         Service?              @relation(fields: [serviceId], references: [id])
+  reporter        User                  @relation("reporter", fields: [reporterId], references: [id])
+  assignee        User?                 @relation("assignee", fields: [assigneeId], references: [id])
+
+  events          IncidentEvent[]       @relation("incident")
+  comments        Comment[]
+  participants    IncidentParticipant[]
+
+  @@index([status])
+  @@index([severity])
+  @@index([assigneeId])
+  @@index([serviceId])
+}
+
+model IncidentParticipant {
+  incidentId  Int
+  userId      Int
+
+  incident    Incident  @relation(fields: [incidentId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  deletedAt   DateTime?
+
+  @@id([incidentId, userId])
+  @@index([userId])
+}
+
+model Service {
+  id            Int         @id @default(autoincrement())
+
+  name          String
+  description   String?
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  incidents     Incident[]
+}
+
+enum EventType {
+  INCIDENT_CREATED
+  STATUS_CHANGED
+  ASSIGNED
+  COMMENT_ADDED
+  PARTICIPANT_ADDED
+}
+
+model IncidentEvent {
+  id            Int         @id @default(autoincrement())
+
+  incidentId    Int
+  userId        Int?
+
+  type          EventType
+  payload       Json?
+
+  createdAt     DateTime    @default(now())
+  deletedAt     DateTime?
+
+  incident      Incident    @relation("incident", fields: [incidentId], references: [id])
+  user          User?       @relation("user", fields: [userId], references: [id])
+
+  @@index([incidentId])
+  @@index([createdAt])
+}
+
+
+model User {
+  id                  Int                       @id @unique @default(autoincrement())
+  uuid                String                    @unique @default(uuid())
+  
+  email               String                    @unique
+  password            String
+
+  name                String?
+
+  is_active           Boolean                   @default(true)
+  last_login_at       DateTime?
+
+  created_at          DateTime                  @default(now())
+  updated_at          DateTime                  @updatedAt
+  deletedAt           DateTime?
+
+  roles               UserRole[]
+  reportedIncidents   Incident[]                @relation("reporter")
+  assignedIncidents   Incident[]                @relation("assignee")
+  incidentEvents      IncidentEvent[]           @relation("user")
+  comments            Comment[]
+  participatingIncidents IncidentParticipant[]
+}
+
+model Comment {
+  id          Int           @id @default(autoincrement())
+
+  incidentId  Int
+  userId      Int
+
+  message     String
+
+  createdAt   DateTime      @default(now())
+  deletedAt   DateTime?
+
+  incident    Incident      @relation(fields: [incidentId], references: [id])
+  user        User          @relation(fields: [userId], references: [id])
+
+  @@index([incidentId])
+}
+
+model Role {
+  id            Int                 @id @unique @default(autoincrement())
+  name          String
+
+  users         UserRole[]
+  permissions   RolePermissions[]
+}
+
+model Permission {
+  id      Int                 @id @unique @default(autoincrement())
+  name    String
+
+  roles   RolePermissions[]
+}
+
+model UserRole {
+  user_id   Int
+  role_id   Int
+
+  role      Role              @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, role_id])
+}
+
+model RolePermissions {
+  role_id         Int
+  permission_id   Int
+
+  role            Role            @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  permission      Permission      @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@id([role_id, permission_id])
+}
