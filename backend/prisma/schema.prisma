@@ -153,7 +153,7 @@ model Comment {
 
 model Role {
   id            Int                 @id @unique @default(autoincrement())
-  name          String
+  name          String              @unique
 
   users         UserRole[]
   permissions   RolePermissions[]
@@ -161,7 +161,7 @@ model Role {
 
 model Permission {
   id      Int                 @id @unique @default(autoincrement())
-  name    String
+  name    String              @unique
 
   roles   RolePermissions[]
 }
@@ -184,4 +184,14 @@ model RolePermissions {
   permission      Permission      @relation(fields: [permission_id], references: [id], onDelete: Cascade)
 
   @@id([role_id, permission_id])
+}
+
+model Session {
+  id              Int         @id @default(autoincrement())
+  userId          Int
+
+  refreshToken    String      @unique
+  expiresAt       DateTime
+  ip              String
+  userAgent       String
 }
